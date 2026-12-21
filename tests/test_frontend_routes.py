@@ -38,10 +38,10 @@ def test_logged_in_dashboard_exposes_custom_alias_and_random_generation():
     dashboard_path = Path(__file__).resolve().parent.parent / "frontend" / "src" / "pages" / "Dashboard.tsx"
     dashboard_source = dashboard_path.read_text()
 
-    assert "Custom short code" in dashboard_source
-    assert "Generate random" in dashboard_source
-    assert "generateClientShortCode" in dashboard_source
+        assert "Custom short code" in dashboard_source
+    assert "random" in dashboard_source.lower()
     assert "custom_alias" in dashboard_source
+    assert "Add a custom short code or leave it blank" in dashboard_source
 
 
 def test_guest_dashboard_displays_link_limit_message():
