@@ -17,6 +17,7 @@ from app.services.url_service import (
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
+from app.utils.gone_page import gone_page
 from app.utils.rate_limit import limiter
 
 app = FastAPI(title="LinkPulse")
@@ -128,27 +129,13 @@ def redirect_to_original_url(
         )
 
     if not url.is_active:
-        raise HTTPException(
-            status_code=410,
-            detail="URL Is Inactive",
-            headers=NO_STORE_HEADERS,
-        )
+        return gone_page("This link has been deactivated.", NO_STORE_HEADERS)
 
     if is_url_expired(url):
-        raise HTTPException(
-            status_code=410,
-            detail="URL Has Expired",
-            headers=NO_STORE_HEADERS,
-        )
-
-    quota_error = HTTPException(
-        status_code=410,
-        detail="URL Click Limit Reached",
-        headers=NO_STORE_HEADERS,
-    )
+        return gone_page("This link has expired.", NO_STORE_HEADERS)
 
     if is_quota_reached(url):
-        raise quota_error
+        return gone_page("This link has reached its click limit.", NO_STORE_HEADERS)
 
     purpose = (
         request.headers.get("purpose")
@@ -165,6 +152,6 @@ def redirect_to_original_url(
     )
 
     if not is_speculative_request and not record_click(db, url):
-        raise quota_error
+        return gone_page("This link has reached its click limit.", NO_STORE_HEADERS)
 
-    return RedirectResponse(url.original_url, headers=NO_STORE_HEADERS)
+    return RedirectResponse(url.original_url, status_code=302, headers=NO_STORE_HEADERS)
