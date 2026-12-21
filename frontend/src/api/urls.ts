@@ -8,12 +8,15 @@ export type ShortUrl = {
   is_active: boolean;
   expires_at: string | null;
   created_at: string;
+  max_clicks: number | null;
+  click_count: number;
 };
 
 export type CreateUrlInput = {
   original_url: string;
   custom_alias?: string;
   expires_at?: string;
+  max_clicks?: number;
 };
 
 export type UrlAnalytics = {

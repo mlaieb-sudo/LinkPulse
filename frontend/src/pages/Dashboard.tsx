@@ -75,6 +75,7 @@ export function Dashboard() {
   const [originalUrl, setOriginalUrl] = useState("");
   const [customAlias, setCustomAlias] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
+  const [maxClicks, setMaxClicks] = useState("");
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -209,6 +210,7 @@ export function Dashboard() {
         original_url: originalUrl,
         ...(nextCustomAlias ? { custom_alias: nextCustomAlias } : {}),
         ...(expiresAt ? { expires_at: toApiDateTime(expiresAt) } : {}),
+        ...(maxClicks ? { max_clicks: Number(maxClicks) } : {}),
       });
 
       await refreshUrlsAfterMutation((items) => {
@@ -222,6 +224,7 @@ export function Dashboard() {
       setOriginalUrl("");
       setCustomAlias("");
       setExpiresAt("");
+      setMaxClicks("");
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : "Unable to create URL.");
     } finally {
@@ -428,6 +431,21 @@ export function Dashboard() {
                   value={expiresAt}
                   onChange={(event) => setExpiresAt(event.target.value)}
                   className="field-input"
+                />
+              </label>
+
+              <label className="field-label" htmlFor="max-clicks">
+                Maximum clicks (optional)
+                <input
+                  id="max-clicks"
+                  type="number"
+                  min={1}
+                  max={1000000}
+                  step={1}
+                  value={maxClicks}
+                  onChange={(event) => setMaxClicks(event.target.value)}
+                  className="field-input"
+                  placeholder="100"
                 />
               </label>
             </div>

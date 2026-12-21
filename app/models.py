@@ -21,6 +21,9 @@ class URL(Base):
 
     is_active = Column(Boolean, default=True)
 
+    max_clicks = Column(Integer, nullable=True)
+    click_count = Column(Integer, nullable=False, default=0, server_default="0")
+
     clicks = relationship(
         "Click",
         back_populates="url",

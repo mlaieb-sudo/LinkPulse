@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, EmailStr, HttpUrl
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
 
 
 class URLCreate(BaseModel):
@@ -8,6 +8,7 @@ class URLCreate(BaseModel):
     original_url: HttpUrl
     custom_alias: str | None = None
     expires_at: datetime | None = None
+    max_clicks: int | None = Field(default=None, ge=1, le=1_000_000)
 
 
 class URLResponse(BaseModel):
@@ -20,6 +21,8 @@ class URLResponse(BaseModel):
     expires_at: datetime | None = None
     created_at: datetime
     is_active: bool
+    max_clicks: int | None = None
+    click_count: int = 0
 
 class UserCreate(BaseModel):
     email: EmailStr

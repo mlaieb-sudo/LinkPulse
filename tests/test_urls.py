@@ -760,3 +760,30 @@ def test_my_urls_does_not_include_other_users_urls(client: TestClient):
     short_codes = {url["short_code"] for url in my_urls_response.json()}
     assert user_a_short_code in short_codes
     assert user_b_short_code not in short_codes
+
+
+def test_click_quota_returns_410_when_reached(client: TestClient):
+    headers = auth_headers(client)
+    response = client.post(
+        "/api/v1/urls/",
+        json={"original_url": "https://example.com", "max_clicks": 2},
+        headers=headers,
+    )
+    assert response.status_code == 200
+    short_code = response.json()["short_code"]
+
+    for _ in range(2):
+        assert client.get(f"/{short_code}", follow_redirects=False).status_code == 307
+
+    blocked = client.get(f"/{short_code}", follow_redirects=False)
+    assert blocked.status_code == 410
+    assert blocked.json()["detail"] == "URL Click Limit Reached"
+
+
+def test_click_quota_must_be_positive(client: TestClient):
+    response = client.post(
+        "/api/v1/urls/",
+        json={"original_url": "https://example.com", "max_clicks": 0},
+        headers=auth_headers(client),
+    )
+    assert response.status_code == 422
