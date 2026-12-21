@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 import os
 import re
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models import URL, User, Click
@@ -122,6 +123,8 @@ def build_url_response(url: URL, base_url: str | None = None) -> dict:
         "expires_at": normalize_datetime_eastern(url.expires_at),
         "created_at": normalize_datetime_eastern(url.created_at),
         "is_active": url.is_active,
+        "max_clicks": url.max_clicks,
+        "click_count": url.click_count,
     }
 
 
@@ -152,6 +155,7 @@ def create_short_url(db: Session, url_data: URLCreate, current_user: User, base_
         original_url=str(url_data.original_url),
         short_code=short_code,
         expires_at=url_data.expires_at,
+        max_clicks=url_data.max_clicks,
     )
 
     db.add(new_url)
@@ -316,11 +320,25 @@ def get_url_click_timeseries(
     }
 
 
-def record_click(db: Session, url: URL) -> Click:
-    click = Click(url_id=url.id)
-    
-    db.add(click)
-    db.commit()
-    db.refresh(click)
+def is_quota_reached(url: URL) -> bool:
+    return url.max_clicks is not None and url.click_count >= url.max_clicks
 
-    return click
+
+def record_click(db: Session, url: URL) -> bool:
+    """Count one click. Return False if the link has no clicks left."""
+    # Check and increment in a single UPDATE, so that two simultaneous
+    # visitors cannot both take the last click.
+    updated = (
+        db.query(URL)
+        .filter(URL.id == url.id)
+        .filter(or_(URL.max_clicks.is_(None), URL.click_count < URL.max_clicks))
+        .update({URL.click_count: URL.click_count + 1}, synchronize_session=False)
+    )
+
+    if not updated:
+        db.rollback()
+        return False
+
+    db.add(Click(url_id=url.id))
+    db.commit()
+    return True

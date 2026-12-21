@@ -7,7 +7,12 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.routers import auth, urls
-from app.services.url_service import get_url_by_short_code, is_url_expired, record_click
+from app.services.url_service import (
+    get_url_by_short_code,
+    is_quota_reached,
+    is_url_expired,
+    record_click,
+)
 
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -136,6 +141,15 @@ def redirect_to_original_url(
             headers=NO_STORE_HEADERS,
         )
 
+    quota_error = HTTPException(
+        status_code=410,
+        detail="URL Click Limit Reached",
+        headers=NO_STORE_HEADERS,
+    )
+
+    if is_quota_reached(url):
+        raise quota_error
+
     purpose = (
         request.headers.get("purpose")
         or request.headers.get("x-purpose")
@@ -150,7 +164,7 @@ def redirect_to_original_url(
         or sec_fetch_mode != "navigate" and sec_fetch_dest in {"empty", "object"}
     )
 
-    if not is_speculative_request:
-        record_click(db, url)
+    if not is_speculative_request and not record_click(db, url):
+        raise quota_error
 
     return RedirectResponse(url.original_url, headers=NO_STORE_HEADERS)
