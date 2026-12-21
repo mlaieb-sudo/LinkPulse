@@ -260,7 +260,7 @@ def test_guest_analytics_timeseries_returns_click_history(client: TestClient, ra
     short_code = created_short_code(create_response)
 
     redirect_response = client.get(f"/{short_code}", follow_redirects=False)
-    assert redirect_response.status_code in [307, 308]
+    assert redirect_response.status_code == 302
 
     timeseries_response = client.get(
         f"/api/v1/urls/guest/{short_code}/analytics/timeseries?range={range_key}",
@@ -386,7 +386,7 @@ def test_redirect_short_url(client: TestClient):
 
     response = client.get(f"/{short_code}", follow_redirects=False)
 
-    assert response.status_code in [307, 308]
+    assert response.status_code == 302
     assert response.headers["location"] == "https://example.com/"
     assert_no_store(response)
 
@@ -413,7 +413,7 @@ def test_expired_url_returns_410(client: TestClient):
     redirect_response = client.get(f"/{short_code}", follow_redirects=False)
 
     assert redirect_response.status_code == 410
-    assert redirect_response.json()["detail"] == "URL Has Expired"
+    assert "This link has expired." in redirect_response.text
 
 
 def test_my_urls_returns_authenticated_users_urls(client: TestClient):
@@ -441,7 +441,7 @@ def test_analytics_returns_click_count(client: TestClient):
     short_code = created_short_code(create_response)
 
     redirect_response = client.get(f"/{short_code}", follow_redirects=False)
-    assert redirect_response.status_code in [307, 308]
+    assert redirect_response.status_code == 302
 
     analytics_response = client.get(
         f"/api/v1/urls/{short_code}/analytics",
@@ -472,7 +472,7 @@ def test_authenticated_analytics_timeseries_returns_click_history(client: TestCl
     short_code = created_short_code(create_response)
 
     redirect_response = client.get(f"/{short_code}", follow_redirects=False)
-    assert redirect_response.status_code in [307, 308]
+    assert redirect_response.status_code == 302
 
     timeseries_response = client.get(
         f"/api/v1/urls/{short_code}/analytics/timeseries?range={range_key}",
@@ -502,7 +502,7 @@ def test_prefetch_request_does_not_increment_click_count(client: TestClient):
             "sec-fetch-dest": "empty",
         },
     )
-    assert prefetch_response.status_code in [307, 308]
+    assert prefetch_response.status_code == 302
 
     analytics_after_prefetch = client.get(
         f"/api/v1/urls/{short_code}/analytics",
@@ -519,7 +519,7 @@ def test_prefetch_request_does_not_increment_click_count(client: TestClient):
             "sec-fetch-dest": "document",
         },
     )
-    assert navigate_response.status_code in [307, 308]
+    assert navigate_response.status_code == 302
 
     analytics_after_navigation = client.get(
         f"/api/v1/urls/{short_code}/analytics",
@@ -546,7 +546,7 @@ def test_deactivate_url_blocks_redirect(client: TestClient):
     redirect_response = client.get(f"/{short_code}", follow_redirects=False)
 
     assert redirect_response.status_code == 410
-    assert redirect_response.json()["detail"] == "URL Is Inactive"
+    assert "This link has been deactivated." in redirect_response.text
     assert_no_store(redirect_response)
 
 
@@ -571,7 +571,7 @@ def test_activate_url_allows_redirect_again(client: TestClient):
 
     redirect_response = client.get(f"/{short_code}", follow_redirects=False)
 
-    assert redirect_response.status_code in [307, 308]
+    assert redirect_response.status_code == 302
     assert redirect_response.headers["location"] == "https://example.com/"
 
 
@@ -683,7 +683,7 @@ def test_updating_expiration_to_past_blocks_redirect(client: TestClient):
     short_code = created_short_code(create_response)
 
     initial_redirect_response = client.get(f"/{short_code}", follow_redirects=False)
-    assert initial_redirect_response.status_code in [307, 308]
+    assert initial_redirect_response.status_code == 302
 
     update_response = client.patch(
         f"/api/v1/urls/{short_code}/expiration",
@@ -695,7 +695,7 @@ def test_updating_expiration_to_past_blocks_redirect(client: TestClient):
     redirect_response = client.get(f"/{short_code}", follow_redirects=False)
 
     assert redirect_response.status_code == 410
-    assert redirect_response.json()["detail"] == "URL Has Expired"
+    assert "This link has expired." in redirect_response.text
 
 
 def test_delete_url_removes_short_code(client: TestClient):
@@ -728,8 +728,8 @@ def test_delete_url_with_click_history_succeeds(client: TestClient):
 
     first_redirect = client.get(f"/{short_code}", follow_redirects=False)
     second_redirect = client.get(f"/{short_code}", follow_redirects=False)
-    assert first_redirect.status_code in [307, 308]
-    assert second_redirect.status_code in [307, 308]
+    assert first_redirect.status_code == 302
+    assert second_redirect.status_code == 302
 
     delete_response = client.delete(
         f"/api/v1/urls/{short_code}",
@@ -773,11 +773,12 @@ def test_click_quota_returns_410_when_reached(client: TestClient):
     short_code = response.json()["short_code"]
 
     for _ in range(2):
-        assert client.get(f"/{short_code}", follow_redirects=False).status_code == 307
+        assert client.get(f"/{short_code}", follow_redirects=False).status_code == 302
 
     blocked = client.get(f"/{short_code}", follow_redirects=False)
     assert blocked.status_code == 410
-    assert blocked.json()["detail"] == "URL Click Limit Reached"
+    assert blocked.headers["content-type"].startswith("text/html")
+    assert "This link has reached its click limit." in blocked.text
 
 
 def test_click_quota_must_be_positive(client: TestClient):
