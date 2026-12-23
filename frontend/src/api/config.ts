@@ -1,4 +1,4 @@
-const DEFAULT_API_BASE_URL = "https://shortlink-c8sm.onrender.com";
+const DEFAULT_API_BASE_URL = "https://linkpulse-api-iink.onrender.com";
 const LOCAL_API_PORT = "8000";
 
 declare global {
